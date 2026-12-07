@@ -1,0 +1,51 @@
+# Custom compiler definition for CLion.
+# Registers PlatformIO's SDCC toolchain (Intel MCS-51 / 8051 platform)
+# so CLion can load PlatformIO projects that use SDCC.
+#
+# Registered in: Settings | Build, Execution, Deployment | Toolchains | Custom Compiler
+# (per-project setting, stored in .idea/custom-compiler.xml)
+
+compilers:
+  - description: SDCC 4.4.0 for MCS-51 (8051)
+    match-compiler-exe: "(.*/)?sdcc(\\.exe)?"
+    code-insight-target-name: avr
+    include-dirs:
+      - "/Users/qingsongcai/.platformio/packages/toolchain-sdcc/share/sdcc/include"
+      - "/Users/qingsongcai/.platformio/packages/toolchain-sdcc/share/sdcc/include/mcs51"
+    defines-text: "
+#define __SDCC 4_4_0
+#define __SDCC_VERSION_MAJOR 4
+#define __SDCC_VERSION_MINOR 4
+#define __SDCC_VERSION_PATCH 0
+#define __SDCC_REVISION 14620
+#define __SDCC_mcs51 1
+#define __SDCC_MODEL_SMALL 1
+#define __SDCC_CHAR_UNSIGNED 1
+#define __SDCC_STACK_AUTO 1
+#define __SDCC_INT_LONG_REENT 1
+#define __SDCC_FLOAT_REENT 1
+#define __STDC__ 1
+#define __STDC_VERSION__ 201112L
+#define __STDC_HOSTED__ 0
+#define __STDC_NO_ATOMICS__ 1
+#define __STDC_NO_COMPLEX__ 1
+#define __STDC_NO_THREADS__ 1
+#define __STDC_NO_VLA__ 1
+#define __STDC_UTF_16__ 1
+#define __STDC_UTF_32__ 1
+#define __STDC_ISO_10646__ 201409L
+#define __interrupt(n)
+#define __using(n)
+#define __at(n)
+#define __sfr
+#define __sbit
+#define __bit
+#define __code
+#define __data
+#define __idata
+#define __xdata
+#define __pdata
+#define __reentrant
+#define __critical
+#define __naked
+"

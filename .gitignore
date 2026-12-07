@@ -1,0 +1,17 @@
+# PlatformIO 编译产物
+.pio/
+.pioenvs/
+.piolibdeps/
+
+# CLion / JetBrains
+.idea/
+
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
+
+# 切换实验时自动生成的备份
+experiments/_prev_main.c
