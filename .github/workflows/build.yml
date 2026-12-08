@@ -1,0 +1,60 @@
+name: Build
+
+# 什么时候跑:
+#   push 到 main / 任何 PR / 也可以在 Actions 页面手动点 "Run workflow"
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 拉取代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # PlatformIO 第一次会自动下载 SDCC 工具链(约 200MB), 缓存起来
+      # 之后每次只要几十秒
+      - name: 缓存 PlatformIO
+        uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
+          restore-keys: |
+            pio-${{ runner.os }}-
+
+      - name: 安装 PlatformIO
+        run: |
+          python -m pip install --upgrade pip
+          pip install platformio
+
+      # 1) 先编译当前 src/main.c(也就是真正要烧的那个)
+      - name: 编译 src/main.c
+        run: pio run
+
+      # 2) 再逐个把 experiments/ 里的 18 个实验拷进去编译,
+      #    防止某个实验悄悄编不过(比如两个 main、驱动改名)
+      - name: 编译全部实验
+        run: |
+          cp src/main.c /tmp/main.c.keep
+          fail=0
+          for f in experiments/[0-9]*.c; do
+            cp "$f" src/main.c
+            echo "::group::$(basename "$f")"
+            if pio run; then
+              echo "OK  $(basename "$f")"
+            else
+              echo "::error::$(basename "$f") 编译失败"
+              fail=1
+            fi
+            echo "::endgroup::"
+          done
+          cp /tmp/main.c.keep src/main.c
+          exit $fail
