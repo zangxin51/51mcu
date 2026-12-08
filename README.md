@@ -1,7 +1,16 @@
 # 51mcu —— 普中 51 开发板实验工程
 
 STC89C52RC @ 11.0592MHz，用 PlatformIO + SDCC 编译，stcgal 烧录，
-CLion 里开发。原来在 `Documents/PlatformIO/Projects/frist51` 的工程已经合并到这里。
+CLion 里开发。原来是跟着 B 站「江协科技」的视频一个实验一个工程写，
+后来合并成了一个工程：**一份驱动 + 18 个实验 + 一个网页串口助手**。
+
+![串口助手](tools/screenshot.png)
+
+用浏览器就能收发串口数据、算波特率，代替 Windows 上的 STC-ISP 串口助手：
+
+```bash
+python3 tools/serial_assistant.py
+```
 
 ## 目录
 
@@ -22,6 +31,26 @@ test/         PlatformIO 自带的测试目录（暂时空着）
 
 看到 `Waiting for MCU, please cycle power` 时，把板子电源开关关一下再打开
 （普中板的自动复位电路和 stcgal 的 `-a` 不兼容，项目里用 `no_autoreset.py` 去掉了自动复位）。
+
+## 在 Windows 上使用
+
+Windows 上流程完全一样，PlatformIO 会自己装好 SDCC：
+
+1. 装 Python 3，然后 `pip install platformio`（或直接用 VSCode 的 PlatformIO 插件）
+2. 装 CH340 驱动（板子上的 USB 转串口芯片，Win10/11 一般插上自动装好）
+3. 插上板子，`pio device list` 看端口名，一般是 `COM3`
+4. 烧录：`pio run -t upload`；有多个串口时加 `--upload-port COM3`，
+   或者把 `platformio.ini` 里 `upload_port = COM3` 那行的注释打开
+5. 同样在看到 `Waiting for MCU, please cycle power` 时按一下电源开关
+
+串口助手是纯 Python 的，Windows 上也能用：
+
+```bat
+python tools\serial_assistant.py --port COM3
+```
+
+> `sdcc-mcs51.yaml` 是给 CLion 代码提示用的（不影响编译），里面的 include 路径
+> 换成 Windows 的 `C:/Users/你的用户名/.platformio/packages/toolchain-sdcc/share/sdcc/include` 即可。
 
 ## 切换实验
 

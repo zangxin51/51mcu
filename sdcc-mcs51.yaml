@@ -4,14 +4,23 @@
 #
 # Registered in: Settings | Build, Execution, Deployment | Toolchains | Custom Compiler
 # (per-project setting, stored in .idea/custom-compiler.xml)
+#
+# 这个文件只影响 CLion 的代码提示/跳转, 不影响 `pio run` 编译。
+# 【换机器只改下面 include-dirs 两行】改成你自己的 PlatformIO 目录:
+#   macOS    /Users/<用户名>/.platformio/packages/toolchain-sdcc/share/sdcc/include
+#   Linux    /home/<用户名>/.platformio/packages/toolchain-sdcc/share/sdcc/include
+#   Windows  C:/Users/<用户名>/.platformio/packages/toolchain-sdcc/share/sdcc/include
+# 找法: 跑 `pio system info`, 或直接看 用户目录/.platformio/packages/toolchain-sdcc
 
 compilers:
   - description: SDCC 4.4.0 for MCS-51 (8051)
     match-compiler-exe: "(.*/)?sdcc(\\.exe)?"
     code-insight-target-name: avr
     include-dirs:
-      - "/Users/qingsongcai/.platformio/packages/toolchain-sdcc/share/sdcc/include"
-      - "/Users/qingsongcai/.platformio/packages/toolchain-sdcc/share/sdcc/include/mcs51"
+      # 换成你自己的路径, 例如 macOS:
+      #   - "/Users/你的用户名/.platformio/packages/toolchain-sdcc/share/sdcc/include"
+      - "<你的用户目录>/.platformio/packages/toolchain-sdcc/share/sdcc/include"
+      - "<你的用户目录>/.platformio/packages/toolchain-sdcc/share/sdcc/include/mcs51"
     defines-text: "
 #define __SDCC 4_4_0
 #define __SDCC_VERSION_MAJOR 4
