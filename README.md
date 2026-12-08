@@ -1,5 +1,7 @@
 # 51mcu —— 普中 51 开发板实验工程
 
+[![Build](https://github.com/zangxin51/51mcu/actions/workflows/build.yml/badge.svg)](https://github.com/zangxin51/51mcu/actions/workflows/build.yml)
+
 STC89C52RC @ 11.0592MHz，用 PlatformIO + SDCC 编译，stcgal 烧录，
 CLion 里开发。原来是跟着 B 站「江协科技」的视频一个实验一个工程写，
 后来合并成了一个工程：**一份驱动 + 18 个实验 + 一个网页串口助手**。
