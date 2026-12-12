@@ -10,4 +10,5 @@
 
 void _74HC595_WriteByte(unsigned char byte);
 void MatrixLED_ShowColum(unsigned char col,unsigned char data);
+void MatrixLED_init();
 #endif

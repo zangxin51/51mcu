@@ -4,8 +4,7 @@
 
 void main(void) {
     // P0_1=0x00; //test
-    SRCLK = 0;
-    RCLK = 0;
+    MatrixLED_init();
     // _74HC595_WriteByte(0xAA);
     // MatrixLED_ShowColum(0,0xf0);
     while(1) {

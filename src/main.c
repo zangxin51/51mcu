@@ -53,27 +53,31 @@ unsigned char __code TextIndex[50] = {
     1                                // '-'
 };
 
+#define N (sizeof(TextIndex)/sizeof(TextIndex[0]))
+#define TOTAL (N*8)  /* 整条文字一共多少列 */
+#define SPEED 14 /* 每 4 帧才移动 1 列，越大越慢 */
 
 void main(void) {
-    // P0_1=0x00; //test
-    SRCLK = 0;
-    RCLK = 0;
-    // _74HC595_WriteByte(0xAA);
-    // MatrixLED_ShowColum(0,0xf0);
+    unsigned int shift = 0; /* 窗口最左边是整条文字的第几列 */
+    unsigned int g;
+    unsigned char i,d,cnt = 0;
+    MatrixLED_init();
     while(1) {
+        // TextIndex[0] = 0x01; 报错 __code 里面数据不能修改
         int i,row,count,offset;
-        count=offset=0;
-        for (row=0; row<50; row++) {
-            for (i=0;i<8;i++) {
-                MatrixLED_ShowColum(i,Font8x8[TextIndex[row]][i+offset]);
-            }
-            count++;
-            if (count>10) {
-                count = 0;
-                offset++;
-                if (offset>50)
-                    offset = 0;
-            }
+        /* 显示从 shift 开始的 8 列 */
+        for (i=0;i<8;i++) {
+            g = shift + i;
+            d = 0;
+            if (g <TOTAL)
+                d=Font8x8[TextIndex[g/8]][g%8];
+            MatrixLED_ShowColum(i,d);
+            Delay1ms(1);
+        }
+        if (++cnt >= SPEED) {
+            cnt = 0;
+            if (++shift >= TOTAL)
+                shift = 0;
         }
 
     }

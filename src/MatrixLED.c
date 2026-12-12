@@ -15,6 +15,13 @@ void _74HC595_WriteByte(unsigned char byte){
     RCLK = 0;
 }
 
+void MatrixLED_init() {
+    // 使寄存器时钟信号和移位寄存器的时钟信号位低电平,
+    // 便于上升沿写数据
+    SRCLK = 0;
+    RCLK = 0;
+}
+
 /**
  *
  * 按列扫描 显示点阵LED一列数据
