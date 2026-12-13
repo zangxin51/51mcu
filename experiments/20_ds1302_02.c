@@ -157,8 +157,8 @@ void timeSet() {
     else  LCD_ShowNum(2, 7, DS1302_Time[5], 2);
 
     // 调试用：把 timeSelect 和闪烁标志显示在右下角，调通之后可以删掉
-    LCD_ShowNum(2,10,timeSelect,2);
-    LCD_ShowNum(2,13,timeSetFlashFlag,2);
+    // LCD_ShowNum(2,10,timeSelect,2);
+    // LCD_ShowNum(2,13,timeSetFlashFlag,2);
 }
 
 void main() {
@@ -176,6 +176,8 @@ void main() {
     while (1) {
         keyNum = getKey();              // 没按键时返回 0
         if (keyNum == 1) {
+            // 把闪烁光标恢复 hour
+            timeSelect = 0;
             // 切换 mode
             mode = mode ^ 0x01;
             // 每次切换都把 DS1302_Time[] 写回芯片：
