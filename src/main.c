@@ -1,71 +1,165 @@
-/**************************************************************
- * 实验 20: DS1302 实时时钟 + LCD1602 显示
- * ------------------------------------------------------------
- * DS1302 是"会自己数秒"的芯片：上电时把时间写进去，之后随时读就行，
- * 断电靠板上的纽扣电池继续走。所以主循环很闲：读 7 个寄存器 -> 显示。
- *
- * 显示格式（LCD1602，两行各 16 列）：
- *     26-12-13          07     <- 年-月-日 + 星期（第 15 列，两位）
- *     13:18:50                 <- 时:分:秒
- *   年份只有两位：芯片里就只存 00~99，世纪（20xx）得自己记住。
- *
- * 关键点：
- * 1. 芯片里存的是 BCD 码（0x59 表示 59 秒，不是 89）。驱动的
- *    DS1302_ReadTime() 已经用 bcd2Dec() 转成十进制放进 DS1302_Time[]，
- *    所以这里可以直接把数字交给 LCD_ShowNum。
- * 2. 秒寄存器 bit7 是 CH（=1 停振），小时寄存器 bit7 是 12/24 制标志。
- *    这里没做屏蔽，是因为写时间时 CH=0、小时按 24 小时制；如果时钟被停过
- *    或者芯片被改成 12 小时制，读出来的值会多 0x80（显示成一百多）。
- * 3. 7 个寄存器是一条一条读的，正好跨秒时可能读到"59 秒 + 00 分"这种
- *    组合；要严谨就用 burst 模式（命令 0xBF）一次读完 8 个字节。
- * 4. DS1302 和 74HC595 / 点阵用同一组脚(P3.4~P3.6)，不能同时用。
- * 5. 没有纽扣电池（或者电池没电）时，断电时间就丢了。
- * 6. 现在每轮循环都整屏刷新；LCD 够快，看不出闪。想省 LCD 时间可以只在
- *    秒变化的时候刷。
- *
- * 硬件: LCD 数据 P0, RS=P2.6, RW=P2.5, EN=P2.7
- *       DS1302 CE=P3.5, SCLK=P3.6, I/O=P3.4, 外接 32.768kHz 晶振
- **************************************************************/
 #include <8052.h>
 
 #include "delay.h"
 #include "DS1302.h"
 #include "LCD1602.h"
+#include "key.h"
+#include "time0.h"
 
-/* 最早只读秒时留下的变量，现在读数都走 DS1302_Time[]，这两个已经用不到了。
- * 留着不影响功能，哪天顺手删。 */
-unsigned char Second,Minute;
+// keyNum: 1=切换模式(显示/设置时间) 2=选择设置位 3=增大设置位 4=减小设置位
+// timeSelect: 0-5: 选择年月日,时分秒
+// mode: 切换模式(显示/设置时间)变量
+unsigned char keyNum,mode,timeSelect;
+// 设置时间光标闪烁
+unsigned char timeSetFlashFlag;
+
+void timeShow() {
+    // 读 7 个寄存器，转成十进制放进 DS1302_Time[]
+    DS1302_ReadTime();
+
+    // 日期：年-月-日（第 3、6 列的 '-' 是上面画好的模板）
+    LCD_ShowNum(1,1,DS1302_Time[0],2);
+    LCD_ShowNum(1,4,DS1302_Time[1],2);
+    LCD_ShowNum(1,7,DS1302_Time[2],2);
+
+    // DS1302 只要求 1~7 连续，哪天真值由用户自己定；本实验里 7 = 周日。
+    LCD_ShowNum(1,15,DS1302_Time[6],2);
+
+    // 时间：时:分:秒
+    LCD_ShowNum(2,1,DS1302_Time[3],2);
+    LCD_ShowNum(2,4,DS1302_Time[4],2);
+    LCD_ShowNum(2,7,DS1302_Time[5],2);
+}
+
+void timeSet() {
+    if (keyNum == 2) {
+        // 选择要设置的时间,0=秒,1=分 2=时 3=天 4=月 5=年
+        timeSelect++;
+        timeSelect%=6;
+    }
+    if (keyNum == 3) {
+        // 增加选择时间位
+        DS1302_Time[timeSelect]++;
+        // param check
+        unsigned char year = DS1302_Time[0];
+        unsigned char month = DS1302_Time[1];
+        unsigned char date = DS1302_Time[2];
+        if (DS1302_Time[0]>99) DS1302_Time[0] = 0; // year
+        if (month>12) DS1302_Time[1] = 1; // month 大于12回到1月
+        // month && date 月份判断31天
+        if (month == 1 || month == 3 || month == 5 || month == 7 || month == 8 || month == 10 || month == 12) {
+            if (date >31) DS1302_Time[2] = 1;
+        }
+        // 年份30天是否溢出
+        if (month == 4 || month == 6 || month == 9 || month == 11) {
+            if (date > 30) DS1302_Time[2] = 1;
+        }
+        // 闰年二月
+        if (month == 2) {
+            if (year %4 == 0) {
+                if (date > 29) DS1302_Time[2] = 1;
+            }else if (date > 28) DS1302_Time[2] = 1;
+        }
+        if (DS1302_Time[3]>23) DS1302_Time[3] = 0; // hour
+        if (DS1302_Time[4]>59) DS1302_Time[4] = 0; // min
+        if (DS1302_Time[5]>59) DS1302_Time[5] = 0; // second
+    }
+    if (keyNum == 4) {
+        DS1302_Time[timeSelect]--;
+        // param check 校验参数下溢出, 注意: 无符号数字时 -1 = 255
+        unsigned char year = DS1302_Time[0];
+        unsigned char month = DS1302_Time[1];
+        unsigned char date = DS1302_Time[2];
+        unsigned char hour = DS1302_Time[3];
+        unsigned char minute = DS1302_Time[4];
+        unsigned char second = DS1302_Time[5];
+        if (year == 255) DS1302_Time[0] = 99;
+        if (month == 0) DS1302_Time[1] = 12; // 月份=0,回到12
+        // month && date 月份判断31天
+        if (month == 1 || month == 3 || month == 5 || month == 7 || month == 8 || month == 10 || month == 12) {
+            if (date == 0) DS1302_Time[2] = 31;
+        }
+        // 年份30天是否溢出
+        if (month == 4 || month == 6 || month == 9 || month == 11) {
+            if (date == 0) DS1302_Time[2] = 30;
+        }
+        // 闰年二月
+        if (month == 2) {
+            if (year %4 == 0) {
+                if (date == 0) DS1302_Time[2] = 29;
+            }else if (date == 0) DS1302_Time[2] = 28;
+        }
+        // 时分秒
+        if (hour == 255) DS1302_Time[3] = 23;
+        if (minute == 255) DS1302_Time[4] = 59;
+        if (second == 255) DS1302_Time[5] = 59;
+    }
+    // 选中位闪烁
+    // 闪烁 hour
+    if (timeSelect == 0 && timeSetFlashFlag == 1) LCD_ShowString(1, 1, "  ");
+    else  LCD_ShowNum(1, 1, DS1302_Time[0], 2);
+    if (timeSelect == 1 && timeSetFlashFlag == 1) LCD_ShowString(1, 4, "  ");
+    else  LCD_ShowNum(1, 4, DS1302_Time[1], 2);
+    if (timeSelect == 2 && timeSetFlashFlag == 1) LCD_ShowString(1, 7, "  ");
+    else  LCD_ShowNum(1, 7, DS1302_Time[2], 2);
+    if (timeSelect == 3 && timeSetFlashFlag == 1) LCD_ShowString(2, 1, "  ");
+    else  LCD_ShowNum(2, 1, DS1302_Time[3], 2);
+    if (timeSelect == 4 && timeSetFlashFlag == 1) LCD_ShowString(2, 4, "  ");
+    else  LCD_ShowNum(2, 4, DS1302_Time[4], 2);
+    if (timeSelect == 5 && timeSetFlashFlag == 1) LCD_ShowString(2, 7, "  ");
+    else  LCD_ShowNum(2, 7, DS1302_Time[5], 2);
+
+    // // 更新显示
+    // // 日期：年-月-日（第 3、6 列的 '-' 是上面画好的模板）
+    // LCD_ShowNum(1,1,DS1302_Time[0],2);
+    // LCD_ShowNum(1,4,DS1302_Time[1],2);
+    // LCD_ShowNum(1,7,DS1302_Time[2],2);
+    //
+    // // DS1302 只要求 1~7 连续，哪天真值由用户自己定；本实验里 7 = 周日。
+    // LCD_ShowNum(1,15,DS1302_Time[6],2);
+    //
+    // // 时间：时:分:秒
+    // LCD_ShowNum(2,1,DS1302_Time[3],2);
+    // LCD_ShowNum(2,4,DS1302_Time[4],2);
+    // LCD_ShowNum(2,7,DS1302_Time[5],2);
+
+    // 显示timeSelect,调试用
+    LCD_ShowNum(2,10,timeSelect,2);
+    // 显示timeSetFlashFlag 显示
+    LCD_ShowNum(2,13,timeSetFlashFlag,2);
+}
 
 void main() {
     LCD_Init();
     DS1302_Init();
-
-    /* 注意：每次上电/复位都会把时间重设成 DS1302.c 里 DS1302_Time[] 的初值。
-     * 板上装了纽扣电池时，这会把上次走出来的真实时间冲掉。正式用应该改成
-     * "按某个键才设置"，或者上电先读一次、判断时间有没有效再决定要不要写。 */
     DS1302_SetTime();
-
-    /* 先把固定字符画好，后面只覆盖数字的位置：
-     *   第 1 行: [年 2][-][月 2][-][日 2]              [星期 2]
-     *   第 2 行: [时 2][:][分 2][:][秒 2]                        */
     LCD_ShowString(1,1,"  -  -");
     LCD_ShowString(2,1,"  :  :");
+    timer0Init();
+
     while (1) {
-        // 读 7 个寄存器，转成十进制放进 DS1302_Time[]
-        DS1302_ReadTime();
+        keyNum = getKey();
+        if (keyNum == 1) {
+            // 切换mode
+            mode = mode ^ 0x01;
+            DS1302_SetTime();
+        }
 
-        // 日期：年-月-日（第 3、6 列的 '-' 是上面画好的模板）
-        LCD_ShowNum(1,1,DS1302_Time[0],2);
-        LCD_ShowNum(1,4,DS1302_Time[1],2);
-        LCD_ShowNum(1,7,DS1302_Time[2],2);
+        switch (mode) {
+            case 0: timeShow(); break;
+            case 1: timeSet(); break;
+        }
+    }
+}
 
-        // 星期放在第 1 行最右边（第 15 列）。
-        // DS1302 只要求 1~7 连续，哪天真值由用户自己定；本实验里 7 = 周日。
-        LCD_ShowNum(1,15,DS1302_Time[6],2);
-
-        // 时间：时:分:秒
-        LCD_ShowNum(2,1,DS1302_Time[3],2);
-        LCD_ShowNum(2,4,DS1302_Time[4],2);
-        LCD_ShowNum(2,7,DS1302_Time[5],2);
+void Timer0_Routine(void) __interrupt (1) {
+    static unsigned int T0Counter;
+    TH0 = 64614 / 256;
+    TL0 = 64614 % 256;
+    T0Counter++;
+    if (T0Counter > 500)
+    {
+        T0Counter = 0;
+        timeSetFlashFlag = !timeSetFlashFlag;
     }
 }
