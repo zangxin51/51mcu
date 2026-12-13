@@ -33,7 +33,8 @@
 #define TH1_VAL         ((unsigned char)(256UL - FOSC / (384UL * BAUD)))
 
 /* ==================== 1. 初始化 ==================== */
-void UART_Init(void)
+/* static: 只在本文件用, 避免和 src/UART.c 里的同名驱动函数在链接时撞车 */
+static void UART_Init(void)
 {
     SCON = 0x50;                     /* 方式1: 8 位数据; REN=1 允许接收 */
     TMOD = (TMOD & 0x0F) | 0x20;     /* 定时器1 方式2: 8 位自动重装, 专门产生波特率 */
@@ -44,7 +45,7 @@ void UART_Init(void)
 
 /* ==================== 2. 发一个字节 ==================== */
 /* 把数据丢进 SBUF, 然后等硬件发完(TI 变成 1), 再自己把 TI 清掉 */
-void UART_SendByte(unsigned char c)
+static void UART_SendByte(unsigned char c)
 {
     SBUF = c;
     while (TI == 0) {
@@ -54,7 +55,7 @@ void UART_SendByte(unsigned char c)
 }
 
 /* ==================== 3. 发一串字符 ==================== */
-void UART_SendString(const char *s)
+static void UART_SendString(const char *s)
 {
     while (*s) {
         UART_SendByte((unsigned char)(*s));
