@@ -31,7 +31,8 @@
 
 /* 缓冲区大小, 必须是 2 的幂(用 & 代替 % 取模更快)。
  * 32 字节: 9600bps 下能兜住约 33ms 的连续数据, 比 LCD 刷新的 10ms 富余。
- * 放在 __xdata(外部 RAM)里: STC89C52RC 内部只有 128 字节, 要留给栈。 */
+ * 放在 __xdata(片内扩展 RAM)里: STC89C52RC 的 512B RAM = 256B 内部 RAM
+ * + 256B 扩展 RAM, 内部 RAM 要留给栈和变量, 缓冲放扩展 RAM 不挤占栈。 */
 #define RX_SIZE         32u
 #define TX_SIZE         32u
 

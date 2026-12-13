@@ -55,10 +55,10 @@
 #define TH1_VAL         ((unsigned char)(256UL - FOSC / (384UL * BAUD)))
 
 /* ==================== 缓冲区 ====================
- * 读写缓冲放在外部 RAM(__xdata)里:
- *   STC89C52RC 只有 128 字节可直接寻址的内部 RAM, 还要留给栈;
- *   板子另有 256 字节外部 RAM, 把 128 字节的收发缓冲放过去,
- *   给 LCD1602 等其它模块留出内部 RAM(否则链接会报 DSEG 空间不足)
+ * 读写缓冲放在片内扩展 RAM(__xdata)里:
+ *   STC89C52RC 是 512B RAM = 256B 内部 RAM + 256B 片内扩展 RAM(MOVX 访问);
+ *   内部 RAM 要留给栈和 LCD 等模块的变量, 128 字节收发缓冲放扩展 RAM,
+ *   给内部 RAM 留空间(否则链接会报 DSEG 空间不足)
  */
 static volatile __xdata unsigned char rx_buf[RX_BUF_SIZE];
 static volatile unsigned char rx_head = 0;   /* 中断写 */
