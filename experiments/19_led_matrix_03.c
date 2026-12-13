@@ -1,3 +1,15 @@
+/**
+ * 实验 19: 8×8 点阵屏 —— 滚动显示文字
+ * ------------------------------------------------------------
+ * 思路：把整句话拆成"字模 + 索引表"两部分。
+ *   Font8x8[][]  每个字符 8 个字节（一列一个字节，bit0 是最上面一行）；
+ *   TextIndex[]  存"第几个字符"，把 25 个字模拼成整句话；
+ *   然后开一个 8 列宽的"窗口"在整条文字上从左往右滑，滑到头再回卷。
+ * 屏幕任何时刻只亮 8 列，所以每一帧都是一整屏，滑动就是换窗口的起点。
+ *
+ * 硬件同 19_LED_MATRIX_01.c：595 串行送行码（阳极，高亮），
+ * P0.7~P0.0 选列（阴极，低有效），换列前要消影。
+ */
 #include <8052.h>
 #include "delay.h"
 #include "MatrixLED.h"
@@ -5,6 +17,8 @@
 // 点阵屏显示: Sakura no Uta -To Dance Over the Cherry Blossoms-
 
 // 去重字库（共21个字符，每字符8字节：逐列式、低位在上、1亮0灭）
+// 注：数组里实际有 25 个字符（下标 0~24），上面写的 21 是笔误。
+// "低位在上"的意思是：一个字节的 bit0 对应最上面那一行，bit7 是最后一行。
 unsigned char __code Font8x8[][8] = {
     {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}, // [0]  ' ' (空格)
     {0x00, 0x00, 0x10, 0x10, 0x10, 0x10, 0x00, 0x00}, // [1]  '-'
@@ -34,6 +48,9 @@ unsigned char __code Font8x8[][8] = {
 };
 
 // 完整字符串索引（共 48 个字符："Sakura no Uta -To Dance Over the Cherry Blossoms-"）
+// 注：数组声明成 50 个元素，实际只填了 48 个，末尾两个自动补 0（也就是空格）。
+// 所以 N=50、TOTAL=400 列，比句子本身的 384 列多出 16 列空白——
+// 效果是句子滚完之后"空一拍"再从头开始，不是 bug。
 unsigned char __code TextIndex[50] = {
     3, 9, 14, 21, 18, 9,             // Sakura
     0,                               // ' '
@@ -58,6 +75,9 @@ unsigned char __code TextIndex[50] = {
 #define N (sizeof(TextIndex)/sizeof(TextIndex[0]))
 #define TOTAL (N*8)  /* 整条文字一共多少列 */
 #define SPEED 14 /* 每 4 帧才移动 1 列，越大越慢 */
+// 注：SPEED 现在是 14，也就是每 14 帧才左移 1 列（上面的 4 是旧值）。
+// 一帧 8 列、每列约 2ms（ShowColum 里 1ms + 这里 1ms），所以帧率约 60Hz，
+// 移动速度约 14 帧/列 ≈ 0.23 秒/列。数字越大滚得越慢。
 
 void main(void) {
     unsigned int shift = 0; /* 窗口最左边是整条文字的第几列 */
@@ -66,11 +86,14 @@ void main(void) {
     MatrixLED_init();
     while(1) {
         // TextIndex[0] = 0x01; 报错 __code 里面数据不能修改
+        // 注：下面这行又声明了一套 i，遮蔽了外层那个 i；row/count/offset
+        //     其实没用到。能跑，但看起来容易混乱，改的时候注意作用域。
         int i,row,count,offset;
         /* 显示从 shift 开始的 8 列 */
         for (i=0;i<8;i++) {
             g = shift + i;
             d = 0;
+            // 窗口滑到句子末尾时，超出 TOTAL 的列显示 0（全灭）
             if (g <TOTAL)
                 d=Font8x8[TextIndex[g/8]][g%8];
             MatrixLED_ShowColum(i,d);
