@@ -31,7 +31,7 @@ void Nixie(unsigned char location,unsigned char number){
     {
         P0=SEG_CODE[number];
     }
-    // 清除幻影
-    Delay1ms(2);
-    P0=0x00;
+    // 清除幻影,使用静态时注释掉下面两行,动态数码管(多位)必须加上
+    // Delay1ms(2);
+    // P0=0x00;
 }
