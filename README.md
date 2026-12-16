@@ -4,7 +4,7 @@
 
 STC89C52RC @ 11.0592MHz，用 PlatformIO + SDCC 编译，stcgal 烧录，
 CLion 里开发。原来是跟着 B 站「江协科技」的视频一个实验一个工程写，
-后来合并成了一个工程：**一份驱动 + 18 个实验 + 一个网页串口助手**。
+后来合并成了一个工程：**一份驱动 + 27 个实验 + 一个网页串口助手**。
 
 ![串口助手](tools/screenshot.png)
 
@@ -70,7 +70,11 @@ tools/use_exp.sh           # 列出全部
 | `MatrixKey.c` | 4×4 矩阵键盘 `matrixKey()` 1~16 | P1 |
 | `nixie.c` | 动态数码管 `Nixie(1~8, 0~9)` | 段选 P0，位选 P2.2/P2.3/P2.4 → 74HC138 |
 | `LCD1602.c` | 1602 液晶 | 数据 P0，RS=P2.6 RW=P2.5 EN=P2.7 |
+| `MatrixLED.c` | 8×8 点阵（595 行驱动 + P0 列扫描） | SER=P3.4 RCLK=P3.5 SRCLK=P3.6，列 P0 |
+| `DS1302.c` | DS1302 实时时钟读写 | I/O=P3.4 CE=P3.5 SCLK=P3.6 |
 | `time0.c` | 定时器 0（1ms），中断函数写在 main 里 | — |
+| `UART.c` | 串口中断收发（环形缓冲） | RXD=P3.0 TXD=P3.1 |
+| `buzzer.c` | `buzzer_Time(ms)`：约 1kHz 响 ms 毫秒（软件翻转） | 蜂鸣器 P2.5 |
 | `utils.c` | `crol` / `cror` 循环移位 | — |
 
 ## 板子引脚速查（普中）
@@ -84,6 +88,7 @@ tools/use_exp.sh           # 列出全部
 | 独立按键 | P3.0~P3.3 | K1/K2 与串口共用 |
 | 串口 | P3.0 RXD / P3.1 TXD | CH340 经 P5 跳线帽接入 |
 | 外部中断 | P3.2 INT0 / P3.3 INT1 | 也是 K3/K4 |
+| 蜂鸣器 | P2.5（BEEP/BZ 跳线后） | 普中-2/3/4 图与 P2.5 相关；HC6800-ES 手册/江协 A2 是 P1.5，以板上丝印和跳线为准 |
 
 > 注意：LED、数码管位选、LCD 控制线都在 P2 上，**同一时刻只能用一个模块**
 > （比如接了 LCD 就别再用整口写 P2 的 LED 计数）。
