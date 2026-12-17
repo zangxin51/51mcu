@@ -39,7 +39,7 @@ jobs:
       - name: 编译 src/main.c
         run: pio run
 
-      # 2) 再逐个把 experiments/ 里的 18 个实验拷进去编译,
+      # 2) 再逐个把 experiments/ 里的实验拷进去编译,
       #    防止某个实验悄悄编不过(比如两个 main、驱动改名)
       - name: 编译全部实验
         run: |
